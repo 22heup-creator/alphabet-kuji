@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A〜Hくじ</title>
+<meta name="claude:search" content="A〜Hのアルファベットをランダムに1文字引くくじアプリ。大きなボタンを押すと文字がくるくる回って1文字に止まり、スマホごとに別々に使え、結果と履歴はその端末に残る。重複なしモードにするとA〜Hを一巡するまで同じ文字が出ない。抽選、チーム分け、ルーレットのような使い方ができる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#17140c);--ink:light-dark(#1b1a17,#fff4cf);--card:light-dark(#fffaf0,#262113);--ac:light-dark(#e4572e,#ff7a50);--mute:light-dark(#6b5d2e,#c9b98a);--line:light-dark(#1b1a17,#fff4cf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font:400 32px/1.05 "Dela Gothic One",sans-serif;margin:0}
+.stage{margin-top:18px;background:var(--card);border:3px solid var(--line);border-radius:28px;box-shadow:0 8px 0 var(--line);padding:18px 16px 22px;text-align:center}
+#big{font:400 clamp(150px,48vw,230px)/1 "Dela Gothic One",sans-serif;color:var(--ac);height:1em;display:grid;place-items:center;margin:6px 0 2px}
+#big.spin{color:var(--mute)}
+#big.land{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+#sub{color:var(--mute);font-weight:700;min-height:1.6em}
+#draw{margin-top:14px;width:100%;min-height:64px;border:3px solid var(--line);border-radius:18px;background:var(--ac);color:#fff;font:400 26px/1 "Dela Gothic One",sans-serif;box-shadow:0 6px 0 var(--line);transition:transform .08s,box-shadow .08s}
+#draw:active{transform:translateY(5px);box-shadow:0 1px 0 var(--line)}
+#draw:disabled{opacity:.5;cursor:default}
+</style>
+<header><h1>A〜Hくじ</h1></header>
+<section class="stage">
+<div id="big" aria-live="polite">?</div>
+<div id="sub">ボタンを押して1文字引こう</div>
+<button id="draw" disabled>引く！</button>
+</section>
+
+<style>
+.box{margin-top:22px}
+h2{font:700 17px/1.3 inherit;margin:0 0 10px}
+.chips{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.chip{aspect-ratio:1;display:grid;place-items:center;border:2px solid var(--line);border-radius:12px;background:var(--card);font:400 20px/1 "Dela Gothic One",sans-serif}
+.chip.used{background:transparent;opacity:.35;text-decoration:line-through}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.tog,.ghost{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-weight:700}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<section class="box">
+<h2 id="poolTitle">出る文字</h2>
+<div class="chips" id="chips"></div>
+<div class="row">
+<button class="tog" id="mode" aria-pressed="false">重複なし：オフ</button>
+<button class="ghost" id="reset">リセット</button>
+</div>
+<p class="note" id="modeNote">オフ：毎回A〜Hの8文字から引きます。</p>
+</section>
+
+<style>
+ol{list-style:none;margin:0;padding:0;border-top:2px solid var(--line)}
+li{display:flex;align-items:center;gap:14px;padding:8px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 25%,transparent)}
+li b{font:400 24px/1 "Dela Gothic One",sans-serif;width:1.2em;text-align:center;color:var(--ac)}
+li span{color:var(--mute);font-size:14px}
+li em{margin-left:auto;font-style:normal;color:var(--mute);font-size:13px}
+#empty{color:var(--mute);font-size:14px}
+#confirm{display:none;margin-top:10px;padding:12px;border:2px solid var(--line);border-radius:14px;background:var(--card)}
+#confirm.show{display:block}
+</style>
+<section class="box">
+<h2>履歴（新しい順）</h2>
+<p id="empty">まだ引いていません</p>
+<ol id="hist"></ol>
+<div id="confirm"><p style="margin:0 0 8px">履歴と「重複なし」の進み具合を消して、最初からにしますか？</p>
+<div class="row" style="margin:0"><button class="tog" id="yes" style="background:var(--ac);color:#fff">リセットする</button><button class="ghost" id="no">やめる</button></div></div>
+</section>
+</main>
+
+<script>
+{
+const L=['A','B','C','D','E','F','G','H'];
+const $=id=>document.getElementById(id);
+const KEY='ah-kuji';
+const blank={letter:null,n:0,noRepeat:false,used:[],hist:[]};
+let st={...blank},busy=false;
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)st={...blank,...d}}catch(e){}
+
+const rnd=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+function render(){
+  const used=st.noRepeat?st.used||[]:[];
+  $('chips').innerHTML=L.map(l=>`<div class="chip${used.includes(l)?' used':''}">${l}</div>`).join('');
+  $('poolTitle').textContent=st.noRepeat?`出る文字（残り${L.length-used.length}）`:'出る文字';
+  $('mode').setAttribute('aria-pressed',st.noRepeat);
+  $('mode').textContent='重複なし：'+(st.noRepeat?'オン':'オフ');
+  $('modeNote').textContent=st.noRepeat?'オン：A〜Hが全部出るまで同じ文字は出ません。一巡したら自動でまた最初から。':'オフ：毎回A〜Hの8文字から引きます。';
+  const h=st.hist||[];
+  $('empty').style.display=h.length?'none':'block';
+  $('hist').innerHTML=h.map(x=>`<li><b>${L.includes(x.l)?x.l:'?'}</b><span>${Number(x.n)|0}回目</span><em>${hhmm(Number(x.t)||0)}</em></li>`).join('');
+  $('draw').disabled=busy;
+}
+function keep(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+function show(letter,n,animate){
+  const big=$('big');
+  if(!letter){big.textContent='?';big.className='';$('sub').textContent='ボタンを押して1文字引こう';return}
+  if(!animate||matchMedia('(prefers-reduced-motion:reduce)').matches){big.textContent=letter;big.className='';$('sub').textContent=n+'回目の結果';return}
+  busy=true;render();big.className='spin';let i=0;
+  const iv=setInterval(()=>{big.textContent=L[i++%8]},55);
+  setTimeout(()=>{clearInterval(iv);big.textContent=letter;big.className='land';$('sub').textContent=n+'回目の結果';busy=false;render()},700);
+}
+
+function draw(){
+  if(busy)return;
+  let used=st.noRepeat?[...(st.used||[])]:[];
+  let pool=L.filter(l=>!used.includes(l));
+  if(!pool.length){used=[];pool=L}
+  const letter=pool[rnd(pool.length)];
+  const n=(st.n|0)+1,t=Date.now();
+  st={letter,n,noRepeat:st.noRepeat,used:st.noRepeat?[...used,letter]:[],hist:[{l:letter,n,t},...(st.hist||[])].slice(0,30)};
+  keep();show(letter,n,true);render();
+}
+
+$('draw').addEventListener('click',draw);
+$('mode').addEventListener('click',()=>{st={...st,noRepeat:!st.noRepeat,used:[]};keep();render()});
+$('reset').addEventListener('click',()=>$('confirm').classList.add('show'));
+$('no').addEventListener('click',()=>$('confirm').classList.remove('show'));
+$('yes').addEventListener('click',()=>{$('confirm').classList.remove('show');st={...blank,noRepeat:st.noRepeat};keep();show(null,0);render()});
+
+show(st.letter,st.n,false);render();
+}
+</script>
+</body>
+</html>
